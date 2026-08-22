@@ -1,0 +1,36 @@
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { listRounds } from "@/lib/actions/rounds";
+
+export default async function RoundsPage() {
+  const rounds = await listRounds();
+
+  return (
+    <div className="mx-auto w-full max-w-md p-4 grid gap-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold">Rounds</h1>
+        <Button render={<Link href="/rounds/new" />}>New Round</Button>
+      </div>
+
+      {rounds.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No rounds yet. Create your first round to get started.
+        </p>
+      ) : (
+        <div className="grid gap-2">
+          {rounds.map((round) => (
+            <Link key={round.id} href={`/rounds/${round.id}`}>
+              <Card size="sm">
+                <CardContent className="flex items-center justify-between">
+                  <span className="font-medium">{round.courseName}</span>
+                  <span className="text-sm text-muted-foreground">{round.playedOn}</span>
+                </CardContent>
+              </Card>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
