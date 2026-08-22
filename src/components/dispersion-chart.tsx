@@ -15,6 +15,7 @@ import type { Shot } from "@/lib/types";
 interface DispersionChartProps {
   shots: Shot[];
   onPlace?: (lateral: number, long: number) => void;
+  onSelectShot?: (shot: Shot) => void;
 }
 
 interface HoverInfo {
@@ -26,29 +27,72 @@ interface HoverInfo {
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-export function DispersionChart({ shots, onPlace }: DispersionChartProps) {
+// Fixed touch-friendly hit radius (SVG-local px, not yards -- local.{x,y}
+// and each shot's yardsToSvg position are already in the same coordinate
+// space, so comparing directly skips a redundant conversion). Comfortably
+// bigger than the 7px marker radius.
+const HIT_RADIUS_PX = 16;
+
+// Shared between rendering and hit-testing so clamp/position logic isn't
+// duplicated -- uses the *clamped* on-screen position, i.e. what the user
+// actually sees and taps, not the raw unclamped yardage position.
+function shotPosition(shot: Shot) {
+  return clampToViewBox(yardsToSvg(shot.lateralOffset, shot.longOffset));
+}
+
+export function DispersionChart({ shots, onPlace, onSelectShot }: DispersionChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<HoverInfo | null>(null);
 
-  // Converts a pointer event's screen position to SVG-local coordinates.
-  // Required over a bounding-rect percentage calc because the viewBox
-  // scales responsively to whatever CSS size the element renders at.
-  function toLocalPoint(event: React.PointerEvent<SVGRectElement>) {
+  // Converts a pointer/mouse event's screen position to SVG-local
+  // coordinates. Required over a bounding-rect percentage calc because the
+  // viewBox scales responsively to whatever CSS size the element renders
+  // at. Takes just clientX/clientY (not a specific event type) since this
+  // is shared between the click handler (MouseEvent) and the hover-move
+  // handler (PointerEvent).
+  function toLocalPoint(point: { clientX: number; clientY: number }) {
     const svg = svgRef.current;
     const ctm = svg?.getScreenCTM();
     if (!svg || !ctm) return null;
 
-    const point = svg.createSVGPoint();
-    point.x = event.clientX;
-    point.y = event.clientY;
-    return point.matrixTransform(ctm.inverse());
+    const svgPoint = svg.createSVGPoint();
+    svgPoint.x = point.clientX;
+    svgPoint.y = point.clientY;
+    return svgPoint.matrixTransform(ctm.inverse());
   }
 
-  function handlePointerDown(event: React.PointerEvent<SVGRectElement>) {
-    if (!onPlace) return;
+  function findShotAt(local: { x: number; y: number }): Shot | null {
+    let closest: { shot: Shot; distSq: number } | null = null;
+    for (const shot of shots) {
+      const { x, y } = shotPosition(shot);
+      const distSq = (x - local.x) ** 2 + (y - local.y) ** 2;
+      if (distSq <= HIT_RADIUS_PX ** 2 && (!closest || distSq < closest.distSq)) {
+        closest = { shot, distSq };
+      }
+    }
+    return closest?.shot ?? null;
+  }
+
+  // Deliberately a click handler, not onPointerDown: the entry-panel
+  // Dialog is centered on screen, and opening it mid-gesture (from
+  // pointerdown, before the press-release completes) let the tail end of
+  // that same gesture land on the freshly-rendered backdrop -- which
+  // base-ui reads as an outside-click and immediately dismisses the
+  // dialog it just opened. Most noticeable clicking near the top of the
+  // chart, since that's spatially closest to where a centered dialog
+  // renders. `click` is the single terminal event for a full press-release
+  // gesture, so there's no leftover event left to misfire once we switch.
+  function handleClick(event: React.MouseEvent<SVGRectElement>) {
     const local = toLocalPoint(event);
     if (!local) return;
 
+    const hit = findShotAt(local);
+    if (hit) {
+      onSelectShot?.(hit);
+      return;
+    }
+
+    if (!onPlace) return;
     const { lateral, long } = svgToYards(local.x, local.y);
     onPlace(round1(lateral), round1(long));
   }
@@ -98,8 +142,7 @@ export function DispersionChart({ shots, onPlace }: DispersionChartProps) {
       />
 
       {shots.map((shot) => {
-        const raw = yardsToSvg(shot.lateralOffset, shot.longOffset);
-        const { x, y, clamped } = clampToViewBox(raw);
+        const { x, y, clamped } = shotPosition(shot);
         return (
           <g key={shot.id}>
             <circle
@@ -122,10 +165,13 @@ export function DispersionChart({ shots, onPlace }: DispersionChartProps) {
         );
       })}
 
-      {/* Rendered last (on top) so a click near/on an existing dot still
-          registers instead of hitting the <circle> underneath. Must be
-          fill="transparent" (painted-but-invisible), not fill="none" —
-          SVG's default pointer-events: visiblePainted means an unpainted
+      {/* Rendered last (on top) so every click lands here rather than on
+          the <circle> markers underneath -- handlePointerDown does its own
+          hit-test (findShotAt) against the click position to decide
+          edit-existing vs place-new, rather than relying on per-circle
+          handlers. Must be fill="transparent" (painted-but-invisible), not
+          fill="none" — SVG's default pointer-events: visiblePainted means
+          an unpainted
           fill receives no pointer events at all. */}
       <rect
         x={0}
@@ -134,7 +180,7 @@ export function DispersionChart({ shots, onPlace }: DispersionChartProps) {
         height={VIEW_BOX_SIZE}
         fill="transparent"
         className="cursor-crosshair"
-        onPointerDown={handlePointerDown}
+        onClick={handleClick}
         onPointerMove={handlePointerMove}
         onPointerLeave={() => setHover(null)}
       />

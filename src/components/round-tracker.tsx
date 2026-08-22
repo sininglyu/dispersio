@@ -6,11 +6,9 @@ import { ShotEntryPanel } from "@/components/shot-entry-panel";
 import { ShotList } from "@/components/shot-list";
 import type { Shot } from "@/lib/types";
 
-interface PendingClick {
-  seq: number;
-  lateral: number;
-  long: number;
-}
+type ActivePanel =
+  | { type: "create"; seq: number; lateral: number; long: number }
+  | { type: "edit"; seq: number; shot: Shot };
 
 interface RoundTrackerProps {
   roundId: number;
@@ -22,39 +20,50 @@ interface RoundTrackerProps {
 // one picture (matching the reference dispersion-chart image); the hole
 // number is just typed into the entry panel per shot.
 export function RoundTracker({ roundId, shots }: RoundTrackerProps) {
-  const [pendingClick, setPendingClick] = useState<PendingClick | null>(null);
+  const [activePanel, setActivePanel] = useState<ActivePanel | null>(null);
   const [open, setOpen] = useState(false);
   const seqRef = useRef(0);
 
   function handlePlace(lateral: number, long: number) {
     seqRef.current += 1;
-    setPendingClick({ seq: seqRef.current, lateral, long });
+    setActivePanel({ type: "create", seq: seqRef.current, lateral, long });
+    setOpen(true);
+  }
+
+  function handleSelectShot(shot: Shot) {
+    seqRef.current += 1;
+    setActivePanel({ type: "edit", seq: seqRef.current, shot });
     setOpen(true);
   }
 
   return (
     <div className="grid gap-4">
-      <DispersionChart shots={shots} onPlace={handlePlace} />
+      <DispersionChart shots={shots} onPlace={handlePlace} onSelectShot={handleSelectShot} />
 
-      {pendingClick && (
-        // Keyed on the monotonic seq (not lateral/long) so clicking the
-        // same spot twice still mounts a fresh instance -- see
-        // shot-entry-panel.tsx for why coordinates alone aren't safe here.
+      {activePanel && (
+        // Keyed on the monotonic seq (not lateral/long or the shot's own
+        // id) so re-opening on the same spot/shot still mounts a fresh
+        // instance -- see shot-entry-panel.tsx for why that matters.
         <ShotEntryPanel
-          key={pendingClick.seq}
+          key={activePanel.seq}
           open={open}
           onOpenChange={setOpen}
           roundId={roundId}
-          lateral={pendingClick.lateral}
-          long={pendingClick.long}
-          // addShot already revalidatePath's this route, and Next includes
-          // the re-rendered RSC payload in the same action response -- no
-          // router.refresh() needed, `shots` flows down fresh via props.
+          mode={
+            activePanel.type === "create"
+              ? { type: "create", lateral: activePanel.lateral, long: activePanel.long }
+              : { type: "edit", shot: activePanel.shot }
+          }
+          // addShot/updateShot/deleteShot already revalidatePath this
+          // route, and Next includes the re-rendered RSC payload in the
+          // same action response -- no router.refresh() needed, `shots`
+          // flows down fresh via props.
           onSaved={() => setOpen(false)}
+          onDeleted={() => setOpen(false)}
         />
       )}
 
-      <ShotList shots={shots} />
+      <ShotList shots={shots} onSelectShot={handleSelectShot} />
     </div>
   );
 }

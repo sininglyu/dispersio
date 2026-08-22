@@ -57,3 +57,47 @@ export function selectShotsForRound(roundId: number): Shot[] {
     .all(roundId) as ShotRow[];
   return rows.map(toShot);
 }
+
+export function selectShot(id: number): Shot | null {
+  const row = db.prepare(`SELECT * FROM shots WHERE id = ?`).get(id) as
+    | ShotRow
+    | undefined;
+  return row ? toShot(row) : null;
+}
+
+// This layer stays purely mechanical (no validation, mirroring insertShot)
+// -- returns whether a row was actually affected rather than throwing, so
+// the action layer decides how a not-found id should surface.
+export function updateShot(input: {
+  id: number;
+  hole: number;
+  shotType: ShotType;
+  lateralOffset: number;
+  longOffset: number;
+  club?: string | null;
+  notes?: string | null;
+}): boolean {
+  const result = db
+    .prepare(
+      `UPDATE shots
+       SET hole = @hole, shot_type = @shotType,
+           lateral_offset = @lateralOffset, long_offset = @longOffset,
+           club = @club, notes = @notes
+       WHERE id = @id`
+    )
+    .run({
+      id: input.id,
+      hole: input.hole,
+      shotType: input.shotType,
+      lateralOffset: input.lateralOffset,
+      longOffset: input.longOffset,
+      club: input.club ?? null,
+      notes: input.notes ?? null,
+    });
+  return result.changes > 0;
+}
+
+export function deleteShot(id: number): boolean {
+  const result = db.prepare(`DELETE FROM shots WHERE id = ?`).run(id);
+  return result.changes > 0;
+}
