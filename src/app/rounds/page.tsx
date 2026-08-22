@@ -3,6 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { listRounds } from "@/lib/actions/rounds";
 
+// Neither this page nor [roundId] uses a dynamic API, so without this
+// they'd be prerendered at build time (npm run build) and serve a stale
+// snapshot until the next mutation revalidates them. Harmless under
+// `npm run dev`, but needed for `next build`/`next start` to actually
+// reflect the DB each request.
+export const dynamic = "force-dynamic";
+
 export default async function RoundsPage() {
   const rounds = await listRounds();
 

@@ -3,6 +3,9 @@ import { getRound } from "@/lib/actions/rounds";
 import { listShotsForRound } from "@/lib/actions/shots";
 import { RoundTracker } from "@/components/round-tracker";
 
+// See src/app/rounds/page.tsx for why this is needed.
+export const dynamic = "force-dynamic";
+
 export default async function RoundDetailPage(
   props: PageProps<"/rounds/[roundId]">
 ) {
