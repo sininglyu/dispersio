@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dispersio
 
-## Getting Started
+Dispersio is a golf shot dispersion tracker. Instead of just writing down
+your score, you log **where each shot actually finished** relative to your
+target — and Dispersio plots it on a chart, so a round builds up into a
+visual picture of your miss pattern instead of just a number.
 
-First, run the development server:
+It's the kind of chart golf coaches and serious players already use:
+a crosshair marking the target line, a couple of boundary lines for
+reference, and a cluster of dots showing exactly how shots are missing —
+left, right, long, short.
+
+## How it works
+
+1. **Start a round** — just a course name and date.
+2. **Click on the chart** where a shot finished relative to your target.
+   A panel opens so you can confirm the exact yardage and tag the shot:
+   - which **hole** it was (1–18)
+   - what kind of shot it was:
+     - **T** — tee shot
+     - **F** — approach shot played from the fairway
+     - **R** — approach shot played from the rough
+     - **X** — a recovery shot (blocked out, couldn't go straight at the
+       green)
+3. **Every shot from the whole round lands on one chart.** There's no
+   flipping between holes — it's a single dispersion picture, exactly like
+   the tracking boards this is modeled after. Each dot is labeled with its
+   hole and shot code (e.g. `4R`, `12T`) so you can always tell which shot
+   is which.
+4. **Tap any dot (or its row in the table below) to edit or delete it** —
+   fix a misclick, correct a yardage, or remove a bad entry.
+
+Every shot is saved the instant you confirm it — there's no separate
+"save" step, so nothing is lost if you close the tab mid-round.
+
+## Running it locally
+
+Dispersio is a local-only app — no account, no server to deploy, no data
+leaving your machine. It stores everything in a single SQLite file.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tech
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Next.js (App Router) + TypeScript + Tailwind + shadcn/ui, with SQLite
+(`better-sqlite3`) for storage. The dispersion chart itself is hand-rolled
+SVG — no charting library — so the click-to-place interaction and the
+target-line/boundary styling could be built exactly to match the reference
+tracking-board look.
 
-## Learn More
+## Status
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+This is an early, personal-use build. Working today: creating rounds,
+logging shots by clicking the chart, and editing/deleting them. Not yet
+built: derived stats (miss tendencies, hit rates), strokes-gained,
+comparing dispersion across multiple rounds, and multi-user accounts.
