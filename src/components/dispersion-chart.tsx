@@ -1,25 +1,44 @@
 "use client";
 
+import { useRef } from "react";
 import {
   VIEW_BOX_SIZE,
   ORIGIN_X,
   ORIGIN_Y,
   LATERAL_BOUNDARY_YARDS,
   yardsToSvg,
+  svgToYards,
   clampToViewBox,
 } from "@/lib/chart/coordinates.ts";
 import type { Shot } from "@/lib/types";
 
 interface DispersionChartProps {
   shots: Shot[];
-  // Wired up in a later step — accepted now so callers can be built
-  // against the final prop shape before click handling exists.
   onPlace?: (lateral: number, long: number) => void;
 }
 
-export function DispersionChart({ shots }: DispersionChartProps) {
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+export function DispersionChart({ shots, onPlace }: DispersionChartProps) {
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  function handlePointerDown(event: React.PointerEvent<SVGRectElement>) {
+    const svg = svgRef.current;
+    const ctm = svg?.getScreenCTM();
+    if (!svg || !ctm || !onPlace) return;
+
+    const point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const local = point.matrixTransform(ctm.inverse());
+
+    const { lateral, long } = svgToYards(local.x, local.y);
+    onPlace(round1(lateral), round1(long));
+  }
+
   return (
     <svg
+      ref={svgRef}
       viewBox={`0 0 ${VIEW_BOX_SIZE} ${VIEW_BOX_SIZE}`}
       role="img"
       aria-label="Shot dispersion chart"
@@ -77,6 +96,21 @@ export function DispersionChart({ shots }: DispersionChartProps) {
           </g>
         );
       })}
+
+      {/* Rendered last (on top) so a click near/on an existing dot still
+          registers instead of hitting the <circle> underneath. Must be
+          fill="transparent" (painted-but-invisible), not fill="none" —
+          SVG's default pointer-events: visiblePainted means an unpainted
+          fill receives no pointer events at all. */}
+      <rect
+        x={0}
+        y={0}
+        width={VIEW_BOX_SIZE}
+        height={VIEW_BOX_SIZE}
+        fill="transparent"
+        className="cursor-crosshair"
+        onPointerDown={handlePointerDown}
+      />
     </svg>
   );
 }
