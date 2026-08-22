@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { getRound } from "@/lib/actions/rounds";
 import { listShotsForRound } from "@/lib/actions/shots";
+import { DispersionChart } from "@/components/dispersion-chart";
+import { ShotList } from "@/components/shot-list";
 
-// Chart + entry flow land in a later step — for now this just proves the
-// route, param validation, and DB reads.
+// Read-only for now — click-to-place entry flow lands in the next step.
 export default async function RoundDetailPage(
   props: PageProps<"/rounds/[roundId]">
 ) {
@@ -26,9 +27,8 @@ export default async function RoundDetailPage(
         <h1 className="text-xl font-semibold">{round.courseName}</h1>
         <p className="text-sm text-muted-foreground">{round.playedOn}</p>
       </div>
-      <p className="text-sm text-muted-foreground">
-        {shots.length} shot{shots.length === 1 ? "" : "s"} logged.
-      </p>
+      <DispersionChart shots={shots} />
+      <ShotList shots={shots} />
     </div>
   );
 }
