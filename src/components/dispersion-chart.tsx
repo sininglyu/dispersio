@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import {
   VIEW_BOX_SIZE,
   ORIGIN_X,
@@ -17,23 +17,48 @@ interface DispersionChartProps {
   onPlace?: (lateral: number, long: number) => void;
 }
 
+interface HoverInfo {
+  x: number;
+  y: number;
+  lateral: number;
+  long: number;
+}
+
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export function DispersionChart({ shots, onPlace }: DispersionChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const [hover, setHover] = useState<HoverInfo | null>(null);
 
-  function handlePointerDown(event: React.PointerEvent<SVGRectElement>) {
+  // Converts a pointer event's screen position to SVG-local coordinates.
+  // Required over a bounding-rect percentage calc because the viewBox
+  // scales responsively to whatever CSS size the element renders at.
+  function toLocalPoint(event: React.PointerEvent<SVGRectElement>) {
     const svg = svgRef.current;
     const ctm = svg?.getScreenCTM();
-    if (!svg || !ctm || !onPlace) return;
+    if (!svg || !ctm) return null;
 
     const point = svg.createSVGPoint();
     point.x = event.clientX;
     point.y = event.clientY;
-    const local = point.matrixTransform(ctm.inverse());
+    return point.matrixTransform(ctm.inverse());
+  }
+
+  function handlePointerDown(event: React.PointerEvent<SVGRectElement>) {
+    if (!onPlace) return;
+    const local = toLocalPoint(event);
+    if (!local) return;
 
     const { lateral, long } = svgToYards(local.x, local.y);
     onPlace(round1(lateral), round1(long));
+  }
+
+  function handlePointerMove(event: React.PointerEvent<SVGRectElement>) {
+    const local = toLocalPoint(event);
+    if (!local) return;
+
+    const { lateral, long } = svgToYards(local.x, local.y);
+    setHover({ x: local.x, y: local.y, lateral: round1(lateral), long: round1(long) });
   }
 
   return (
@@ -110,7 +135,36 @@ export function DispersionChart({ shots, onPlace }: DispersionChartProps) {
         fill="transparent"
         className="cursor-crosshair"
         onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={() => setHover(null)}
       />
+
+      {/* Live lateral/long readout that follows the cursor while hovering
+          (mouse only, in practice -- touch devices don't get a hover
+          state), so the user has a rough sense of position before
+          committing to a click. Offset up-right of the cursor and
+          clamped so the label doesn't run off the chart edge. */}
+      {hover && (
+        <g
+          className="pointer-events-none"
+          transform={`translate(${Math.min(hover.x + 10, VIEW_BOX_SIZE - 90)}, ${Math.max(hover.y - 14, 14)})`}
+        >
+          <rect
+            x={0}
+            y={-12}
+            width={80}
+            height={18}
+            rx={4}
+            className="fill-popover stroke-border"
+            strokeWidth={1}
+          />
+          <text x={40} y={1} textAnchor="middle" className="fill-popover-foreground text-[10px] font-medium tabular-nums">
+            {hover.lateral > 0 ? "+" : ""}
+            {hover.lateral}, {hover.long > 0 ? "+" : ""}
+            {hover.long}
+          </text>
+        </g>
+      )}
     </svg>
   );
 }

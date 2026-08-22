@@ -10,7 +10,12 @@ export default async function RoundsPage() {
     <div className="mx-auto w-full max-w-md p-4 grid gap-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Rounds</h1>
-        <Button render={<Link href="/rounds/new" />}>New Round</Button>
+        {/* nativeButton=false: render target is a Next <Link> (an <a>),
+            not a real <button> -- tells base-ui to adjust its a11y/keyboard
+            handling instead of assuming native button semantics. */}
+        <Button nativeButton={false} render={<Link href="/rounds/new" />}>
+          New Round
+        </Button>
       </div>
 
       {rounds.length === 0 ? (
