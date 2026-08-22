@@ -36,7 +36,7 @@ export default async function RoundDetailPage(
             action, just the way back to the rounds list. Round stays
             editable afterward; there's no "finished" state. */}
         <Button nativeButton={false} render={<Link href="/rounds" />}>
-          Save
+          Home
         </Button>
       </div>
       <RoundTracker roundId={round.id} shots={shots} />
