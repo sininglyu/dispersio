@@ -1,4 +1,4 @@
-# Dispersio - heavily inpsired by Alex Huang from Decade Golf
+# Dispersio 
 
 Dispersio is a golf shot dispersion tracker. Instead of just writing down
 your score, you log **where each shot actually finished** relative to your
